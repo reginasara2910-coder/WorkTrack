@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Time Tracker Pro - Daniel</title>
+  
+  <!-- Carrega o Tailwind CSS para o visual -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Carrega o React direto no navegador -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50">
+  <div id="root"></div>
+
+  <!-- Lógica do Sistema -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function App() {
+      const [records, setRecords] = useState([]);
+      const [activeTask, setActiveTask] = useState(null);
+      
+      const worker = 'Daniel';
+      const tasks = ['Atualizar Tiny', 'Emitir NFD', 'Marketplaces', 'Análise de Faturas'];
+      const [taskName, setTaskName] = useState(tasks[0]);
+
+      const formatTime = (dateStr) => {
+        if (!dateStr) return '--:--';
+        return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      };
+
+      const formatDate = (dateStr) => {
+        if (!dateStr) return '--/--';
+        return new Date(dateStr).toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+      };
+
+      const calculateDurationStr = (ms) => {
+        if (isNaN(ms) || ms < 0) return '00:00';
+        const totalMinutes = Math.floor(ms / (1000 * 60));
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+      };
+
+      const handleStart = () => {
+        if (activeTask && !activeTask.endTime) {
+          alert("Finalize a tarefa atual antes de iniciar outra.");
+          return;
+        }
+        const newTask = {
+          id: Date.now(),
+          date: new Date().toISOString(),
+          worker,
+          task: taskName,
+          startTime: new Date().toISOString(),
+          pauseTime: null,
+          returnTime: null,
+          endTime: null,
+          status: 'Em andamento'
+        };
+        setActiveTask(newTask);
+      };
+
+      const handlePause = () => {
+        if (!activeTask || activeTask.pauseTime) return;
+        setActiveTask({ ...activeTask, pauseTime: new Date().toISOString(), status: 'Em pausa' });
+      };
+
+      const handleReturn = () => {
+        if (!activeTask || !activeTask.pauseTime || activeTask.returnTime) return;
+        setActiveTask({ ...activeTask, returnTime: new Date().toISOString(), status: 'Retornado' });
+      };
+
+      const handleEnd = () => {
+        if (!activeTask) return;
+        
+        const endTime = new Date().toISOString();
+        const start = new Date(activeTask.startTime).getTime();
+        const end = new Date(endTime).getTime();
+        
+        let totalMs = end - start;
+        let pauseMs = 0;
+        
+        if (activeTask.pauseTime && activeTask.returnTime) {
+          pauseMs = new Date(activeTask.returnTime).getTime() - new Date(activeTask.pauseTime).getTime();
+        } else if (activeTask.pauseTime && !activeTask.returnTime) {
+           pauseMs = end - new Date(activeTask.pauseTime).getTime();
+           activeTask.returnTime = endTime;
+        }
+        
+        let produtivoMs = totalMs - pauseMs;
+
+        const completedTask = {
+          ...activeTask,
+          endTime,
+          totalMs,
+          pauseMs,
+          produtivoMs,
+          status: 'Concluído'
+        };
+
+        setRecords([completedTask, ...records]);
+        setActiveTask(null);
+      };
+
+      const totalWorkedMs = records.reduce((acc, curr) => acc + (curr.totalMs || 0), 0);
+      const totalPauseMs = records.reduce((acc, curr) => acc + (curr.pauseMs || 0), 0);
+      const totalProdutivoMs = records.reduce((acc, curr) => acc + (curr.produtivoMs || 0), 0);
+      const eficiencia = totalWorkedMs > 0 ? Math.round((totalProdutivoMs / totalWorkedMs) * 100) : 0;
+
+      return (
+        <div className="min-h-screen p-4 md:p-8 font-sans text-slate-800">
+          <div className="max-w-6xl mx-auto space-y-6">
+            
+            <div className="flex items-center justify-between bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+              <div>
+                <h1 className="text-2xl font-bold flex items-center gap-2 text-indigo-900">
+                  📊 Time Tracker Pro
+                </h1>
+                <p className="text-slate-500 text-sm mt-1">Gerencie suas atividades e métricas</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex items-center gap-4">
+                <div className="p-3 bg-blue-50 text-blue-600 rounded-lg text-2xl">🕒</div>
+                <div>
+                  <p className="text-sm text-slate-500 font-medium">Horas Trabalhadas</p>
+                  <p className="text-2xl font-bold text-slate-800">{calculateDurationStr(totalWorkedMs)}</p>
+                </div>
+              </div>
+              
+              <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex items-center gap-4">
+                <div className="p-3 bg-orange-50 text-orange-600 rounded-lg text-2xl">☕</div>
+                <div>
+                  <p className="text-sm text-slate-500 font-medium">Tempo em Pausa</p>
+                  <p className="text-2xl font-bold text-slate-800">{calculateDurationStr(totalPauseMs)}</p>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex items-center gap-4">
+                <div className="p-3 bg-green-50 text-green-600 rounded-lg text-2xl">✅</div>
+                <div>
+                  <p className="text-sm text-slate-500 font-medium">Tempo Produtivo</p>
+                  <p className="text-2xl font-bold text-slate-800">{calculateDurationStr(totalProdutivoMs)}</p>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex items-center gap-4">
+                <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg text-2xl">📈</div>
+                <div>
+                  <p className="text-sm text-slate-500 font-medium">Eficiência</p>
+                  <p className="text-2xl font-bold text-slate-800">{eficiencia}%</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
+              <h2 className="text-lg font-semibold mb-4 text-slate-800">Controle de Tarefa</h2>
+              
+              <div className="flex flex-col md:flex-row gap-4 mb-6">
+                <div className="flex-1">
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Funcionário</label>
+                  <input 
+                    type="text" 
+                    value={worker}
+                    disabled
+                    className="w-full border border-slate-200 rounded-lg px-4 py-2 bg-slate-100 text-slate-500 font-medium cursor-not-allowed outline-none"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Tarefa</label>
+                  <select 
+                    value={taskName}
+                    onChange={(e) => setTaskName(e.target.value)}
+                    disabled={activeTask !== null}
+                    className="w-full border border-slate-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none disabled:bg-slate-50 cursor-pointer"
+                  >
+                    {tasks.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button 
+                  onClick={handleStart} 
+                  disabled={activeTask !== null}
+                  className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white rounded-lg font-medium transition-colors"
+                >
+                  ▶️ Iniciar Tarefa
+                </button>
+                
+                <button 
+                  onClick={handlePause} 
+                  disabled={!activeTask || activeTask.pauseTime !== null}
+                  className="flex items-center gap-2 px-6 py-3 bg-orange-500 hover:bg-orange-600 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg font-medium transition-colors"
+                >
+                  ⏸️ Pausa
+                </button>
+
+                <button 
+                  onClick={handleReturn} 
+                  disabled={!activeTask || activeTask.pauseTime === null || activeTask.returnTime !== null}
+                  className="flex items-center gap-2 px-6 py-3 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg font-medium transition-colors"
+                >
+                  🔁 Retorno
+                </button>
+
+                <button 
+                  onClick={handleEnd} 
+                  disabled={!activeTask}
+                  className="flex items-center gap-2 px-6 py-3 bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg font-medium transition-colors ml-auto"
+                >
+                  ✅ Finalizar Tarefa
+                </button>
+              </div>
+
+              {activeTask && (
+                <div className="mt-6 p-4 bg-indigo-50 border border-indigo-100 rounded-lg flex items-center justify-between">
+                  <div>
+                    <span className="text-indigo-800 font-semibold">{activeTask.task}</span>
+                    <span className="text-indigo-600 text-sm ml-2">({activeTask.worker})</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm font-medium text-indigo-700 bg-white px-3 py-1 rounded-full shadow-sm">
+                      Início: {formatTime(activeTask.startTime)}
+                    </span>
+                    <span className={`text-sm font-medium px-3 py-1 rounded-full shadow-sm ${
+                      activeTask.status === 'Em pausa' ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'
+                    }`}>
+                      Status: {activeTask.status}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
+                <h2 className="text-lg font-semibold text-slate-800">Registro de Atividades</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-xs font-semibold">
+                    <tr>
+                      <th className="px-6 py-3">Data</th>
+                      <th className="px-6 py-3">Tarefa</th>
+                      <th className="px-6 py-3">Início</th>
+                      <th className="px-6 py-3">Pausa</th>
+                      <th className="px-6 py-3">Retorno</th>
+                      <th className="px-6 py-3">Fim</th>
+                      <th className="px-6 py-3">Total</th>
+                      <th className="px-6 py-3">Produtivo</th>
+                      <th className="px-6 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {records.length === 0 ? (
+                      <tr>
+                        <td colSpan="9" className="px-6 py-8 text-center text-slate-400">
+                          Nenhuma atividade registrada ainda.
+                        </td>
+                      </tr>
+                    ) : (
+                      records.map((record) => (
+                        <tr key={record.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-3 whitespace-nowrap">{formatDate(record.date)}</td>
+                          <td className="px-6 py-3 font-medium text-slate-800">{record.task}</td>
+                          <td className="px-6 py-3">{formatTime(record.startTime)}</td>
+                          <td className="px-6 py-3">{formatTime(record.pauseTime)}</td>
+                          <td className="px-6 py-3">{formatTime(record.returnTime)}</td>
+                          <td className="px-6 py-3">{formatTime(record.endTime)}</td>
+                          <td className="px-6 py-3 font-medium text-slate-700">{calculateDurationStr(record.totalMs)}</td>
+                          <td className="px-6 py-3 font-medium text-emerald-600">{calculateDurationStr(record.produtivoMs)}</td>
+                          <td className="px-6 py-3">
+                            <span className="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-md text-xs font-medium">
+                              {record.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
